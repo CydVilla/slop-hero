@@ -485,6 +485,7 @@ export function GameCanvas({
       );
 
       ctx.clearRect(0, 0, persp.w, persp.h);
+      drawBackdrop(ctx, persp, t, heat, spActive);
       drawBoard(ctx, persp, laneFlashRef.current, t, spActive);
       drawBeatLines(ctx, c, t, cal, persp);
       drawNotes(ctx, c, t, cal, persp, runtimeRef.current, spActive, whammyVisRef.current);
@@ -519,6 +520,40 @@ export function GameCanvas({
       aria-label="Note highway — tap the lane under each note as it reaches the line; hold long notes until their tail clears. Ringed notes are hammer-ons: slide or rest a finger on their lane and they play themselves. Wiggle a held star note for bonus star power, and tap the glowing meter at the bottom to unleash it."
     />
   );
+}
+
+const BACKDROP_STARS = Array.from({ length: 70 }, (_, i) => {
+  const r = (n: number) => {
+    const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  return { x: r(1), y: r(2), size: 0.6 + r(3) * 1.4, phase: r(4) * Math.PI * 2, speed: 0.0004 + r(5) * 0.0012 };
+});
+
+/** Twinkling starfield plus a horizon glow that swells with the combo. */
+function drawBackdrop(
+  ctx: CanvasRenderingContext2D,
+  persp: Perspective,
+  t: number,
+  heat: number,
+  spActive: boolean,
+): void {
+  const { w, h } = persp;
+  const tint = spActive ? "#38bdf8" : "#8b5cf6";
+  ctx.save();
+  const glow = ctx.createRadialGradient(w / 2, 0, 0, w / 2, 0, h * 0.75);
+  glow.addColorStop(0, rgba(tint, 0.18 + 0.22 * heat));
+  glow.addColorStop(1, rgba(tint, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  for (const star of BACKDROP_STARS) {
+    const twinkle = 0.5 + 0.5 * Math.sin(t * star.speed + star.phase);
+    ctx.fillStyle = rgba("#ffffff", 0.15 + 0.55 * twinkle);
+    ctx.beginPath();
+    ctx.arc(star.x * w, star.y * h * 0.8, star.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawRipples(
@@ -1108,8 +1143,15 @@ function drawGem(
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  // Crisp rim.
+  // Dark outline separates the gem from busy lanes.
   ctx.shadowBlur = 0;
+  ctx.lineWidth = Math.max(2, radius * 0.16);
+  ctx.strokeStyle = rgba("#05060a", 0.7 * alpha);
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Crisp rim.
   ctx.lineWidth = Math.max(1.5, radius * 0.1);
   ctx.strokeStyle = rgba("#ffffff", 0.6 * alpha);
   ctx.beginPath();
